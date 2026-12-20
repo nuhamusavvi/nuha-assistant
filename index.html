@@ -10,6 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Nuha">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -85,6 +86,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 .petal{transform-box:fill-box;transform-origin:50% 50%;animation:petal 7s linear infinite;opacity:0}
 @keyframes petal{0%{transform:translate(0,0) rotate(0);opacity:0}12%{opacity:.95}85%{opacity:.8}100%{transform:translate(14px,44px) rotate(220deg);opacity:0}}
 @media (prefers-reduced-motion:reduce){.sway,.tw,.ff,.bf,.flap,.cloud,.pl.grow,.canopy,.lf{animation:none}.petal{display:none}}
+.hero .fs-btn{width:30px;height:30px;border-radius:999px}
+.hero .fs-btn .ic{width:15px;height:15px}
+.hero .fs-btn:hover{background:rgba(255,255,255,.28);color:#fff}
 .pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--surface2);border-radius:999px;padding:5px 11px;font-size:12.5px;color:var(--muted);cursor:pointer;white-space:nowrap}
 .pill .ic{width:14px;height:14px}
 .pill.ok{color:var(--accent)}
@@ -604,6 +608,8 @@ const QUOTES_EN = [
 /* ---------- icons ---------- */
 const ICONS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
+  expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  shrink: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
   phone: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/>',
   upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
@@ -1503,6 +1509,7 @@ function shell() {
       <div class="hero-quotes"><p class="q-ar" id="quoteAr" dir="rtl" lang="ar"></p><p class="q-en" id="quoteEn"></p></div>
       <div class="actions">
         <button class="pill" id="syncPill" data-act="sync-pill"></button>
+        <button class="icon-btn fs-btn" id="fsBtn" data-act="fullscreen" title="Full screen" aria-label="Full screen" hidden></button>
       </div>
     </div>
     <div class="garden-legend" id="gardenLegend"></div>
@@ -1566,6 +1573,21 @@ function shell() {
     <button class="tab" data-act="tab" data-tab="contacts">${ic('phone')}Contacts</button>
   </nav>`;
 }
+/* Full screen (Chrome, Edge, iPad Safari via the webkit prefix). Hidden where the browser has no support, e.g. iPhone Safari. */
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+function toggleFullscreen() {
+  const d = document.documentElement;
+  if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  else (d.requestFullscreen || d.webkitRequestFullscreen).call(d)?.catch?.(() => toast('Full screen is not available here'));
+}
+function syncFsBtn() {
+  const b = $('#fsBtn'); if (!b) return;
+  const d = document.documentElement;
+  b.hidden = !(d.requestFullscreen || d.webkitRequestFullscreen);
+  const on = !!fsEl(); b.innerHTML = ic(on ? 'shrink' : 'expand'); b.title = on ? 'Exit full screen' : 'Full screen'; b.setAttribute('aria-label', b.title);
+}
+document.addEventListener('fullscreenchange', syncFsBtn);
+document.addEventListener('webkitfullscreenchange', syncFsBtn);
 function setSideMin(on) { document.body.classList.toggle('side-min', on); localStorage.setItem('na-side', on ? '1' : ''); }
 function setPane(p) {
   ui.pane = p; localStorage.setItem('na-pane', p);
@@ -1611,6 +1633,7 @@ function handleAct(act, el) {
     case 'tab': setView(el.dataset.tab); break;
     case 'theme': setSettings({ theme: data.settings.theme === 'dark' ? 'light' : 'dark' }); break;
     case 'settings': openSettings(); break;
+    case 'fullscreen': toggleFullscreen(); break;
     case 'sync-pill':
       if (['signin', 'reconnect'].includes(Sync.state)) Sync.signIn();
       else if (Sync.state === 'local') openSettings();
@@ -2063,6 +2086,7 @@ function boot() {
   bindTaskSidebar();
   if (localStorage.getItem('na-side')) document.body.classList.add('side-min');
   setPane(ui.pane);
+  syncFsBtn();
   document.addEventListener('click', e => { if (Drag.suppressClick) { Drag.suppressClick = false; e.preventDefault(); e.stopPropagation(); } }, true);
   document.addEventListener('click', e => {
     const dayList = e.target.closest('#dayList');   // the day window is the one dialog whose items act like the calendar's

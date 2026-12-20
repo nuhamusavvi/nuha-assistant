@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Nuha Assistant icon: a four-petal blossom (the header garden) on a deep plum tile. Full-bleed so it also works as a maskable icon. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5a1650"/>
+      <stop offset="1" stop-color="#1f0a1d"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.48" r="0.5">
+      <stop offset="0" stop-color="#ff7ac8" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#ff7ac8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pTop" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffc2e6"/>
+      <stop offset="1" stop-color="#e25bb3"/>
+    </linearGradient>
+    <linearGradient id="pRight" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f59ad3"/>
+      <stop offset="1" stop-color="#c9389c"/>
+    </linearGradient>
+    <linearGradient id="pBottom" x1="1" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#8e1f78"/>
+      <stop offset="1" stop-color="#c93a9e"/>
+    </linearGradient>
+    <linearGradient id="pLeft" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#a42888"/>
+      <stop offset="1" stop-color="#e66bbd"/>
+    </linearGradient>
+    <radialGradient id="core" cx="0.4" cy="0.35" r="0.7">
+      <stop offset="0" stop-color="#fff6d6"/>
+      <stop offset="1" stop-color="#ffc36b"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="250" r="230" fill="url(#glow)"/>
+  <g transform="translate(256 256)">
+    <!-- each petal is a rounded square turned 45°, pushed out from the centre -->
+    <rect x="-66" y="-66" width="132" height="132" rx="34" fill="url(#pLeft)" opacity="0.92" transform="translate(-84 0) rotate(45)"/>
+    <rect x="-66" y="-66" width="132" height="132" rx="34" fill="url(#pBottom)" opacity="0.92" transform="translate(0 84) rotate(45)"/>
+    <rect x="-66" y="-66" width="132" height="132" rx="34" fill="url(#pRight)" opacity="0.9" transform="translate(84 0) rotate(45)"/>
+    <rect x="-66" y="-66" width="132" height="132" rx="34" fill="url(#pTop)" opacity="0.9" transform="translate(0 -84) rotate(45)"/>
+    <circle r="34" fill="url(#core)"/>
+    <circle r="34" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="3"/>
+  </g>
+</svg>

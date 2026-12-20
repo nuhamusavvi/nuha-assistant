@@ -1,7 +1,7 @@
 // Service worker: keeps the app shell available offline.
 // HTML is network-first (so updates arrive), other same-origin files are cache-first.
 // Google APIs and fonts are never intercepted.
-const CACHE = 'nuha-assistant-v2';
+const CACHE = 'nuha-assistant-v3';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
