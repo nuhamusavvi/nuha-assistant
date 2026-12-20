@@ -1798,7 +1798,7 @@ const CSel = {
   },
   close() { if (!this.menu) return; this.btn?.classList.remove('open'); this.menu.remove(); this.menu = this.sel = null; },
 };
-document.addEventListener('pointerdown', e => { if (CSel.menu && !e.target.closest('.csel')) CSel.close(); }, true);
+document.addEventListener('pointerdown', e => { if (CSel.menu && !e.target.closest('.csel, .csel-menu')) CSel.close(); }, true);
 document.addEventListener('keydown', e => {
   if (!CSel.menu) return;
   const n = CSel.sel.options.length;
