@@ -462,10 +462,10 @@ const CONFIG = {
   SCOPE: 'https://www.googleapis.com/auth/drive',
 };
 const COLLECTIONS = ['categories', 'tasks', 'ideas', 'notes', 'posts', 'links', 'contacts'];
-const DEFAULT_COLORS = { accent: '#3a7d6b', bgLight: '#f6f5f2', bgDark: '#141518', publishColor: '#d6336c' };
+const DEFAULT_COLORS = { accent: '#b51c8c', bgLight: '#f6f5f2', bgDark: '#141518', publishColor: '#d6336c' };
 const DEFAULT_SETTINGS = () => ({
   name: 'Nuha', avatar: null,
-  theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+  theme: 'dark',
   ...DEFAULT_COLORS, updatedAt: 0,
 });
 const DEFAULT_DATA = () => ({
@@ -477,7 +477,7 @@ const DEFAULT_DATA = () => ({
     { id: 'cat-personal', name: 'Nuha Al-Mousawi', color: '#ae3ec9', icon: '⭐', plant: 'firefly', createdAt: 3, updatedAt: 0 },
     { id: 'cat-family', name: 'Family', color: '#f08c00', icon: '🏠', plant: 'rose', createdAt: 4, updatedAt: 0 },
   ],
-  tasks: [], ideas: [], notes: [], posts: [], links: [],
+  tasks: [], ideas: [], notes: [], posts: [], links: [], contacts: [],
 });
 
 /* ---------- garden: what each category grows ---------- */
@@ -708,11 +708,11 @@ const ui = { view: 'calendar', calMode: localStorage.getItem('na-calmode') || 'w
   taskGroup: localStorage.getItem('na-group') || 'category', taskSort: localStorage.getItem('na-sort') || 'new', taskStatus: 'all', taskQuery: '', grpClosed: new Set(), fresh: null,
   pane: localStorage.getItem('na-pane') || 'notes' };
 
-const live = c => data[c].filter(x => !x.deleted);
-const find = (c, id) => data[c].find(x => x.id === id && !x.deleted);
+const live = c => (data[c] || []).filter(x => !x.deleted);
+const find = (c, id) => (data[c] || []).find(x => x.id === id && !x.deleted);
 const catOf = t => { const c = data.categories.find(c => c.id === t.categoryId); return c && !c.deleted ? c : null; };
-function put(c, item) { item.updatedAt = Date.now(); const a = data[c]; const i = a.findIndex(x => x.id === item.id); if (i >= 0) a[i] = item; else a.push(item); }
-function del(c, id) { const it = data[c].find(x => x.id === id); if (it) { it.deleted = true; it.updatedAt = Date.now(); } }
+function put(c, item) { item.updatedAt = Date.now(); const a = (data[c] ??= []); const i = a.findIndex(x => x.id === item.id); if (i >= 0) a[i] = item; else a.push(item); }
+function del(c, id) { const it = (data[c] || []).find(x => x.id === id); if (it) { it.deleted = true; it.updatedAt = Date.now(); } }
 function commit() { persistLocal(); safeRender(); Sync.schedule(); }
 const upsert = (c, item) => { put(c, item); commit(); };
 const remove = (c, id) => { del(c, id); commit(); };
