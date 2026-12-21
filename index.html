@@ -326,6 +326,16 @@ body:not(.p-ideas) .col-ideas,body:not(.p-contacts) .col-contacts,body.p-ideas .
   .mitems .chip .ci{display:none}
   .seg button{padding:5px 9px}
 }
+/* Phones only: drop the week-number column so the 7 days share the full width, and shorten "+N more" to "+N". */
+@media (max-width:640px){
+  .mrow{grid-template-columns:repeat(7,minmax(0,1fr))}
+  .wk,.mhead>div:first-child{display:none}
+  .mcell{overflow:hidden}
+  .mhd{flex-wrap:wrap;gap:2px}
+  .mnum{padding:0 2px}
+  .more{min-width:0;max-width:100%;padding:2px 3px;overflow:hidden}
+  .more-word{display:none}
+}
 
 /* ---------- notes ---------- */
 .chat{padding:8px 14px 12px;display:flex;flex-direction:column;gap:6px}
@@ -1251,7 +1261,7 @@ function fitMonth() {
     if (!more) return;
     let n = chips.length;
     chips.forEach(c => c.hidden = false);
-    const upd = () => { more.hidden = n === chips.length; more.textContent = `+${chips.length - n} more`; };
+    const upd = () => { more.hidden = n === chips.length; more.innerHTML = `+${chips.length - n}<span class="more-word"> more</span>`; more.setAttribute('aria-label', `${chips.length - n} more`); };
     while (n > 3) chips[--n].hidden = true;
     upd();
     if (wide) while (n > 0 && cell.scrollHeight > cell.clientHeight + 1) { chips[--n].hidden = true; upd(); }
