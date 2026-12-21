@@ -203,6 +203,9 @@ body:not(.p-ideas) .col-ideas,body:not(.p-contacts) .col-contacts,body.p-ideas .
 .grp .gcount{background:var(--surface2);border-radius:999px;padding:0 7px;font-size:11px;letter-spacing:0}
 .grp .ic{width:14px;height:14px;margin-left:auto;transition:transform .15s;transform:rotate(90deg)}
 .grp.closed .ic{transform:rotate(0)}
+.today-box{margin:4px 0 8px;padding:2px 4px 4px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--border));border-radius:14px;background:var(--accent-soft)}
+.today-box .today-hd{color:var(--accent);padding-top:7px}
+.today-box .today-hd .gcount{background:var(--accent);color:#fff}
 .task.fresh{animation:fresh 1.6s ease}
 @keyframes fresh{0%,40%{background:var(--accent-soft)}}
 .quick-add{display:flex;align-items:center;gap:6px}
@@ -1155,11 +1158,17 @@ function renderTasks() {
   if (ui.taskStatus !== 'all') tasks = tasks.filter(t => ui.taskStatus === 'done' ? t.done : !t.done);
   const q = ui.taskQuery.trim().toLowerCase();
   if (q) tasks = tasks.filter(t => (t.title + ' ' + (t.description || '')).toLowerCase().includes(q));
-  const groups = taskGroups(tasks, cats, today).filter(g => g.items.length);
-  ui.grpKeys = groups.filter(g => g.name).map(g => ui.taskGroup + ':' + g.k);
+  // Today's open tasks are lifted out of every grouping into a highlighted box on top.
+  const isToday = t => !t.done && (t.date === today || t.dueDate === today);
+  const todayItems = tasks.filter(isToday).sort((x, y) => (x.time || '99').localeCompare(y.time || '99') || y.createdAt - x.createdAt);
+  const groups = taskGroups(tasks.filter(t => !isToday(t)), cats, today).filter(g => g.items.length);
+  ui.grpKeys = [...(todayItems.length ? ['pin:today'] : []), ...groups.filter(g => g.name).map(g => ui.taskGroup + ':' + g.k)];
   const anyOpen = ui.grpKeys.some(k => !ui.grpClosed.has(k)), gb = $('#grpAllBtn');
   gb.hidden = !ui.grpKeys.length; gb.innerHTML = ic(anyOpen ? 'fold' : 'unfold'); gb.title = anyOpen ? 'Close all groups' : 'Open all groups';
-  $('#taskList').innerHTML = groups.length ? groups.map(g => {
+  const todayClosed = ui.grpClosed.has('pin:today');
+  const todayBox = todayItems.length ? `<div class="today-box"><div class="grp today-hd ${todayClosed ? 'closed' : ''}" data-act="grp" data-k="pin:today"><span>☀ Today</span><span class="gcount">${todayItems.length}</span>${ic('right')}</div>` +
+    (todayClosed ? '' : todayItems.map(t => taskRow(t, today, true)).join('')) + '</div>' : '';
+  $('#taskList').innerHTML = (groups.length || todayBox) ? todayBox + groups.map(g => {
     if (!g.name) return g.items.map(t => taskRow(t, today)).join('');
     const closed = ui.grpClosed.has(ui.taskGroup + ':' + g.k);
     return `<div class="grp ${closed ? 'closed' : ''}" data-act="grp" data-k="${ui.taskGroup}:${g.k}" ${g.color ? `style="--c:${esc(g.color)}"` : ''}>${g.color ? '<span class="dot"></span>' : ''}<span>${esc(g.name)}</span><span class="gcount">${g.items.length}</span>${ic('right')}</div>` +
