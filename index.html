@@ -1458,22 +1458,21 @@ function renderLinks() {
   $('#dock').classList.toggle('editing', !!ui.linksEdit);
   $('#linksEditBtn').classList.toggle('on', !!ui.linksEdit);
   list.innerHTML = links.length ? links.map(l => {
-    const name = l.title || (safeUrl(l.url) ? new URL(safeUrl(l.url)).hostname.replace(/^www\./, '') : 'Link');
+    const name = safeUrl(l.url) ? new URL(safeUrl(l.url)).hostname.replace(/^www\./, '') : 'Link'; // screen readers and the fallback letter only
     const url = safeUrl(l.url), host = url ? new URL(url).hostname : '', letter = esc(name.trim().charAt(0).toUpperCase());
     const face = l.image ? `<span class="app-ic img" style="background-color:${esc(l.bg || '#ffffff')}" ${mediaAttrs(l.image)}></span>`
       : host ? `<span class="app-ic logo" data-letter="${letter}" style="--ib:${esc(l.bg || '#ffffff')}"><img class="fav" draggable="false" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`
       : `<span class="app-ic">${letter}</span>`;
-    return `<a class="app" draggable="false" href="${esc(url || '#')}" target="_blank" rel="noopener noreferrer" data-link-id="${l.id}" title="${esc(name)}" aria-label="${esc(name)}" style="--c:${esc(l.color || '#b51c8c')}">${face}</a>`;
+    return `<a class="app" draggable="false" href="${esc(url || '#')}" target="_blank" rel="noopener noreferrer" data-link-id="${l.id}" aria-label="${esc(name)}" style="--c:${esc(l.color || '#b51c8c')}">${face}</a>`;
   }).join('') : '<div class="dock-empty">Add your store links</div>';
 }
 function openLinkDialog(src = {}) {
   const isNew = !src.id || !find('links', src.id);
-  const l = { id: uid(), title: '', url: '', icon: '', color: '#b51c8c', image: null, createdAt: Date.now(), ...src };
+  const l = { id: uid(), url: '', icon: '', color: '#b51c8c', image: null, createdAt: Date.now(), ...src };
   let getImg;
   openDialog({
     title: `${ic('link')} ${isNew ? 'New link' : 'Edit link'}`,
-    body: `<div class="row2"><div class="field"><label>Name *</label><input name="title" required dir="auto" value="${esc(l.title)}" placeholder="Amazon"></div>
-        <div class="field"><label>Link *</label><input name="url" required inputmode="url" autocomplete="off" value="${esc(l.url)}" placeholder="amazon.com"></div></div>
+    body: `<div class="field"><label>Link *</label><input name="url" required inputmode="url" autocomplete="off" value="${esc(l.url)}" placeholder="amazon.com"></div>
       <div class="field"><label>Icon background</label>
         <div class="bg-pick">
           <span class="app-ic logo" id="bgPrev" style="--ib:${esc(l.bg || '#ffffff')}"><img class="fav" draggable="false" alt="" referrerpolicy="no-referrer"></span>
@@ -1499,7 +1498,7 @@ function openLinkDialog(src = {}) {
     onSubmit(form) {
       const f = form.elements, url = safeUrl(f.url.value);
       if (!url) { toast('That link does not look right'); f.url.focus(); return false; }
-      upsert('links', { ...l, title: f.title.value.trim(), url, bg: f.bg.value, image: getImg() });
+      upsert('links', { ...l, url, bg: f.bg.value, image: getImg() });
     },
   });
 }
