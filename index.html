@@ -490,6 +490,7 @@ const CONFIG = {
 const COLLECTIONS = ['categories', 'tasks', 'ideas', 'notes', 'posts', 'links', 'contacts'];
 const DEFAULT_COLORS = { accent: '#b51c8c', bgLight: '#f6f5f2', bgDark: '#141518', publishColor: '#d6336c' };
 const DEFAULT_SETTINGS = () => ({
+  unfinished: 'next',
   name: 'Nuha', avatar: null,
   theme: 'dark',
   ...DEFAULT_COLORS, updatedAt: 0,
@@ -746,6 +747,22 @@ function del(c, id) { const it = (data[c] || []).find(x => x.id === id); if (it)
 function commit() { persistLocal(); safeRender(); Sync.schedule(); }
 const upsert = (c, item) => { put(c, item); commit(); };
 const remove = (c, id) => { del(c, id); commit(); };
+/* Unfinished tasks whose calendar day has passed: move to today ('next'), clear the date ('nodate') or leave ('keep').
+   updatedAt goes up by 1 ms only: enough to replace the old copy in Drive, but never to beat a real edit made on another device. */
+const UNFINISHED = [['next', 'Move to the next day'], ['nodate', 'Back to tasks without a date'], ['keep', 'Leave on their day']];
+function rollTasks() {
+  const mode = data.settings.unfinished, today = ymd(new Date()); let n = 0;
+  if (mode !== 'next' && mode !== 'nodate') return 0;
+  for (const t of live('tasks')) if (!t.done && t.date && t.date < today) { t.date = mode === 'next' ? today : null; t.updatedAt = (t.updatedAt || 0) + 1; n++; }
+  return n;
+}
+let lastDay = '';
+function dayTick() {
+  const today = ymd(new Date()), n = rollTasks();
+  if (n) { commit(); toast(`${n} unfinished task${n > 1 ? 's' : ''} ${data.settings.unfinished === 'next' ? 'moved to today' : 'moved to tasks without a date'}`); }
+  else if (lastDay && lastDay !== today) safeRender();
+  lastDay = today;
+}
 function setSettings(patch) { Object.assign(data.settings, patch, { updatedAt: Date.now() }); commit(); }
 
 /* ---------- media (IndexedDB cache + Drive files) ---------- */
@@ -964,8 +981,8 @@ const Sync = {
         const txt = await (await this.api(`files/${fileId}?alt=media`)).text();
         let remoteRaw = {}; try { remoteRaw = txt.trim() ? JSON.parse(txt) : {}; } catch { console.warn('Remote JSON unreadable; keeping local copy'); }
         const { merged, localWins } = mergeData(data, normalize(remoteRaw));
-        data = merged; persistLocal(); safeRender();
-        if (localWins) needUpload = true;
+        data = merged; const rolled = rollTasks(); persistLocal(); safeRender();
+        if (localWins || rolled) needUpload = true;
         this.meta.version = meta.version; this.saveMeta();
       }
       if (await this.uploadPendingMedia()) needUpload = true;
@@ -2049,7 +2066,9 @@ function openSettings() {
       <section class="set-sec"><h4>Tasks</h4>
         <div class="row2"><div class="field"><label>Group by</label><select name="taskGroup">${TASK_GROUPS.map(([v, l]) => `<option value="${v}" ${ui.taskGroup === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="field"><label>Sort by</label><select name="taskSort">${TASK_SORTS.map(([v, l]) => `<option value="${v}" ${ui.taskSort === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
-        <p class="hint">Sort orders the tasks inside each group. Finished tasks stay together at the bottom.</p></section>
+        <p class="hint">Sort orders the tasks inside each group. Finished tasks stay together at the bottom.</p>
+        <div class="field"><label>Unfinished tasks when the day ends</label><select name="unfinished">${UNFINISHED.map(([v, l]) => `<option value="${v}" ${s.unfinished === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <p class="hint">Applies to the calendar date. Due dates never change.</p></section>
       <section class="set-sec"><h4>Categories</h4><p class="hint">Finishing a task grows its category's plant in the header garden. The garden starts fresh each month.</p><div id="catRows">${cats.map(catRow).join('')}</div>
         <div><button type="button" class="btn sm" id="addCat">${ic('plus')} Add category</button></div></section>
       <section class="set-sec"><h4>Google Drive sync</h4><p class="hint" id="syncInfo"></p>
@@ -2095,7 +2114,7 @@ function openSettings() {
     onSubmit(form) {
       const f = form.elements;
       ui.taskGroup = f.taskGroup.value; ui.taskSort = f.taskSort.value; localStorage.setItem('na-group', ui.taskGroup); localStorage.setItem('na-sort', ui.taskSort);
-      Object.assign(data.settings, { name: f.name.value.trim() || 'Nuha', avatar: getAvatar(), theme: f.theme.value, accent: f.accent.value, publishColor: f.publishColor.value, bgImage: getBg(), updatedAt: Date.now() });
+      Object.assign(data.settings, { name: f.name.value.trim() || 'Nuha', avatar: getAvatar(), theme: f.theme.value, accent: f.accent.value, publishColor: f.publishColor.value, unfinished: f.unfinished.value, bgImage: getBg(), updatedAt: Date.now() });
       const seen = new Set();
       form.querySelectorAll('.cat-row').forEach((row, idx) => {
         const id = row.dataset.cid; seen.add(id);
@@ -2190,10 +2209,11 @@ function boot() {
   document.addEventListener('contextmenu', e => { if (e.target.closest('[data-drag]')) e.preventDefault(); });
   let rc; new ResizeObserver(() => { cancelAnimationFrame(rc); rc = requestAnimationFrame(fitMonth); }).observe($('#calBody'));
   let rz; new ResizeObserver(() => { cancelAnimationFrame(rz); rz = requestAnimationFrame(renderGarden); }).observe($('#hero'));
-  setInterval(() => { renderHeader(); if (phaseNow() !== lastPhase) { renderBgScene(); renderGarden(); } }, 60000);
+  setInterval(() => { dayTick(); renderHeader(); if (phaseNow() !== lastPhase) { renderBgScene(); renderGarden(); } }, 60000);
   setView(localStorage.getItem('na-view') || 'calendar');
   render();
-  Sync.init();
+  Sync.init(); dayTick();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') dayTick(); });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 boot();
