@@ -352,7 +352,10 @@ body:not(.p-ideas) .col-ideas,body:not(.p-contacts) .col-contacts,body.p-ideas .
 .bdel{display:none;position:absolute;left:-38px;top:50%;transform:translateY(-50%);width:32px;height:32px;border-radius:50%;border:0;background:var(--surface2);color:var(--danger);place-items:center;cursor:pointer}
 .bdel .ic{width:15px;height:15px}
 .bubble.sel .bdel{display:grid}
-@media (hover:hover){.bubble:hover .bdel{display:grid}}
+@media (hover:hover){
+  .bubble:hover .bdel{display:grid}
+  .bubble::before{content:"";position:absolute;top:0;bottom:0;left:-46px;width:46px} /* keeps the hover alive between the bubble and its delete button */
+}
 .composer{border-top:1px solid var(--border);padding:8px 10px;flex:none}
 .comp-normal{display:flex;align-items:flex-end;gap:2px}
 .composer textarea{flex:1;resize:none;border:1px solid var(--border);background:var(--surface2);border-radius:19px;padding:8px 14px;max-height:140px;min-height:38px;outline:none;line-height:1.4;min-width:0}
@@ -387,6 +390,16 @@ body:not(.p-ideas) .col-ideas,body:not(.p-contacts) .col-contacts,body.p-ideas .
 .idea h3,.idea p{margin:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .idea h3{font-size:13px;font-weight:500}
 .idea p{color:var(--muted);font-size:11.5px}
+.idea-t{display:flex;align-items:center;gap:6px;min-width:0}
+.idea-t h3{flex:0 1 auto;min-width:0}
+.idea-lbls{flex:none;display:flex;gap:4px;max-width:60%;min-width:0;overflow:hidden}
+.lbl{flex:0 1 auto;min-width:0;padding:1px 7px;border-radius:999px;font-size:10.5px;line-height:1.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:color-mix(in srgb,var(--c) 24%,transparent);color:color-mix(in srgb,var(--c) 50%,var(--text))}
+.lbl-pick{display:flex;flex-wrap:wrap;gap:6px}
+.lbl-pick label{position:relative;cursor:pointer;margin:0}
+.lbl-pick input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.lbl-pick .lbl{display:block;font-size:12.5px;padding:4px 12px;border:1px solid transparent;opacity:.6}
+.lbl-pick input:checked+.lbl{opacity:1;background:var(--c);color:#fff}
+.lbl-pick input:focus-visible+.lbl{outline:2px solid var(--accent);outline-offset:2px}
 .idea .icon-btn{flex:none;width:26px;height:26px;border-radius:8px}
 .idea .icon-btn .ic{width:14px;height:14px}
 .idea .conv,.idea .conv:hover{background:var(--accent);color:#fff}
@@ -487,7 +500,7 @@ const CONFIG = {
   FILE: 'nuha-assistant-data.json',
   SCOPE: 'https://www.googleapis.com/auth/drive',
 };
-const COLLECTIONS = ['categories', 'tasks', 'ideas', 'notes', 'posts', 'links', 'contacts'];
+const COLLECTIONS = ['categories', 'labels', 'tasks', 'ideas', 'notes', 'posts', 'links', 'contacts'];
 const DEFAULT_COLORS = { accent: '#b51c8c', bgLight: '#f6f5f2', bgDark: '#141518', publishColor: '#d6336c' };
 const DEFAULT_SETTINGS = () => ({
   unfinished: 'next',
@@ -503,6 +516,12 @@ const DEFAULT_DATA = () => ({
     { id: 'cat-spider', name: 'Spider', color: '#1c7ed6', icon: '🕸️', plant: 'star', createdAt: 2, updatedAt: 0 },
     { id: 'cat-personal', name: 'Nuha Al-Mousawi', color: '#ae3ec9', icon: '⭐', plant: 'firefly', createdAt: 3, updatedAt: 0 },
     { id: 'cat-family', name: 'Family', color: '#f08c00', icon: '🏠', plant: 'rose', createdAt: 4, updatedAt: 0 },
+  ],
+  labels: [                                       // idea labels, managed in Settings
+    { id: 'lbl-spider', name: 'سبايدر', color: '#1c7ed6', createdAt: 1, updatedAt: 0 },
+    { id: 'lbl-greencode', name: 'كرين كود', color: '#2f9e44', createdAt: 2, updatedAt: 0 },
+    { id: 'lbl-nuha', name: 'نهى', color: '#ae3ec9', createdAt: 3, updatedAt: 0 },
+    { id: 'lbl-social', name: 'سوشيل ميديا', color: '#e64980', createdAt: 4, updatedAt: 0 },
   ],
   tasks: [], ideas: [], notes: [], posts: [], links: [], contacts: [],
 });
@@ -706,6 +725,7 @@ function normalize(raw) {
     });
   }
   if (!Array.isArray(raw.categories)) d.categories = DEFAULT_DATA().categories;
+  if (!Array.isArray(raw.labels)) d.labels = DEFAULT_DATA().labels;
   for (const t of d.tasks) {                      // allow Claude to give a category by name
     if (!t.categoryId && t.category) {
       const c = d.categories.find(c => !c.deleted && c.name.toLowerCase() === String(t.category).toLowerCase());
@@ -1326,13 +1346,16 @@ function renderNotes() {
   if (ui.notesStick) sc.scrollTop = sc.scrollHeight;
 }
 
+const allLabels = () => live('labels').sort((a, b) => a.createdAt - b.createdAt);
+const labelsOf = i => allLabels().filter(l => (i.labelIds || []).includes(l.id));
+const lblHtml = l => `<span class="lbl" dir="auto" style="--c:${esc(l.color || '#888888')}">${esc(l.name)}</span>`;
 function renderIdeas() {
   const ideas = live('ideas').sort((a, b) => b.createdAt - a.createdAt);
   $('#ideasGrid').innerHTML = ideas.length ? ideas.map(i => {
-    const imgs = imagesOf(i);
+    const imgs = imagesOf(i), lbls = labelsOf(i);
     return `<article class="idea" data-open="idea" data-id="${i.id}">
       ${imgs.length ? `<div class="idea-img" ${mediaAttrs(imgs[0])}>${imgs.length > 1 ? `<span class="idea-n">${imgs.length}</span>` : ''}</div>` : ''}
-      <div class="idea-body"><h3 dir="auto">${esc(i.title)}</h3>${i.description ? `<p dir="auto">${esc(i.description)}</p>` : ''}</div>
+      <div class="idea-body"><div class="idea-t"><h3 dir="auto">${esc(i.title)}</h3>${lbls.length ? `<div class="idea-lbls">${lbls.map(lblHtml).join('')}</div>` : ''}</div>${i.description ? `<p dir="auto">${esc(i.description)}</p>` : ''}</div>
       ${i.voice ? `<button class="icon-btn" data-act="play-idea" data-id="${i.id}" title="Play voice note" aria-label="Play voice note">${ic('play')}</button><audio preload="metadata" hidden ${mediaAttrs(i.voice)}></audio>` : ''}
       <button class="icon-btn conv" data-act="convert-idea" data-id="${i.id}" title="Convert to task" aria-label="Convert to task">${ic('arrow')}</button>
     </article>`;
@@ -2012,6 +2035,7 @@ function openIdeaDialog(src) {
   openDialog({
     title: `${ic('bulb')} ${isNew ? 'New idea' : 'Idea'}`,
     body: `<div class="field"><label>Title *</label><input name="title" required dir="auto" value="${esc(i.title)}"></div>
+      <div class="field"><label>Labels</label>${allLabels().length ? `<div class="lbl-pick">${allLabels().map(l => `<label><input type="checkbox" name="label" value="${esc(l.id)}" ${(i.labelIds || []).includes(l.id) ? 'checked' : ''}>${lblHtml(l)}</label>`).join('')}</div>` : '<p class="hint">Add labels in Settings.</p>'}</div>
       <div class="field"><label>Description</label><textarea name="description" dir="auto" rows="4">${esc(i.description)}</textarea></div>
       ${imagesField('images')}${voiceField('voice')}`,
     foot: `${!isNew ? `<button type="button" class="btn ghost danger" id="delBtn">${ic('trash')} Delete</button>` : ''}<span class="sp"></span>
@@ -2021,7 +2045,7 @@ function openIdeaDialog(src) {
       form.querySelector('#delBtn')?.addEventListener('click', () => { if (confirm('Delete this idea?')) { getVoice(); remove('ideas', i.id); closeDialog(); } });
       form.querySelector('#convBtn')?.addEventListener('click', async () => { getVoice(); const imgs = await getImgs(); openTaskDialog({ title: form.elements.title.value, description: form.elements.description.value, ...imgs }, { fromIdea: i.id }); });
     },
-    async onSubmit(form) { const imgs = await getImgs(); upsert('ideas', { ...i, title: form.elements.title.value.trim(), description: form.elements.description.value.trim(), ...imgs, voice: getVoice() }); },
+    async onSubmit(form) { const imgs = await getImgs(); upsert('ideas', { ...i, title: form.elements.title.value.trim(), description: form.elements.description.value.trim(), labelIds: [...form.querySelectorAll('[name=label]:checked')].map(c => c.value), ...imgs, voice: getVoice() }); },
   });
 }
 
@@ -2047,6 +2071,8 @@ function openSettings() {
     <input class="cat-icon" value="${esc(c.icon || '')}" placeholder="Icon" maxlength="8" title="Icon (emoji)"><input class="cat-name" value="${esc(c.name)}" required placeholder="Category name" dir="auto">
     <select class="cat-plant" title="Grows in the garden">${Object.entries(PLANTS).map(([k, p]) => `<option value="${k}" ${k === plantOf(c) ? 'selected' : ''}>${p.emoji} ${p.label}</option>`).join('')}</select>
     <button type="button" class="icon-btn cat-del" title="Delete">${ic('trash')}</button></div>`;
+  const lblRow = l => `<div class="cat-row" data-lid="${esc(l.id)}"><input type="color" class="cat-color" value="${esc(l.color || '#888888')}" title="Color">
+    <input class="cat-name" value="${esc(l.name)}" required placeholder="Label name" dir="auto"><button type="button" class="icon-btn cat-del" title="Delete">${ic('trash')}</button></div>`;
   let getAvatar, getBg;
   openDialog({
     title: `${ic('gear')} Settings`,
@@ -2070,6 +2096,8 @@ function openSettings() {
         <p class="hint">Applies to the calendar date. Due dates never change.</p></section>
       <section class="set-sec"><h4>Categories</h4><p class="hint">Finishing a task grows its category's plant in the header garden. The garden starts fresh each month.</p><div id="catRows">${cats.map(catRow).join('')}</div>
         <div><button type="button" class="btn sm" id="addCat">${ic('plus')} Add category</button></div></section>
+      <section class="set-sec"><h4>Idea labels</h4><p class="hint">Shown next to the idea's name in the Ideas tab.</p><div id="lblRows">${allLabels().map(lblRow).join('')}</div>
+        <div><button type="button" class="btn sm" id="addLbl">${ic('plus')} Add label</button></div></section>
       <section class="set-sec"><h4>Google Drive sync</h4><p class="hint" id="syncInfo"></p>
         <div class="field"><label>Google OAuth Client ID</label><input name="clientId" value="${esc(Sync.clientId)}" placeholder="xxxxxxxx.apps.googleusercontent.com" spellcheck="false" autocapitalize="off"></div>
         <div class="btn-row"><button type="button" class="btn sm primary" id="connectBtn">${ic('cloud')} Connect</button><button type="button" class="btn sm" id="syncNowBtn">Sync now</button><button type="button" class="btn sm ghost" id="disconnectBtn">Disconnect</button></div></section>
@@ -2089,6 +2117,18 @@ function openSettings() {
         const palette = ['#2f9e44', '#1c7ed6', '#ae3ec9', '#f08c00', '#e03131', '#0ca678', '#7048e8', '#e64980'];
         rows.insertAdjacentHTML('beforeend', catRow({ id: 'cat-' + uid(), name: '', color: palette[rows.children.length % palette.length], icon: '' }));
         const r = rows.lastElementChild; r.dataset.isnew = '1'; wireDel(r); r.querySelector('.cat-name').focus();
+      };
+      const lrows = form.querySelector('#lblRows');
+      const wireLbl = row => row.querySelector('.cat-del').onclick = () => {
+        const used = live('ideas').filter(i => (i.labelIds || []).includes(row.dataset.lid)).length;
+        if (!used || confirm(`${used} idea(s) use this label. Delete it anyway?`)) row.remove();
+      };
+      lrows.querySelectorAll('.cat-row').forEach(wireLbl);
+      form.querySelector('#addLbl').onclick = () => {
+        const palette = ['#f08c00', '#0ca678', '#7048e8', '#e03131', '#1c7ed6', '#2f9e44', '#ae3ec9', '#e64980'];
+        const taken = [...lrows.querySelectorAll('.cat-color')].map(x => x.value);
+        lrows.insertAdjacentHTML('beforeend', lblRow({ id: 'lbl-' + uid(), name: '', color: palette.find(c => !taken.includes(c)) || palette[lrows.children.length % palette.length] }));
+        const r = lrows.lastElementChild; wireLbl(r); r.querySelector('.cat-name').focus();
       };
       form.querySelector('#resetColors').onclick = () => { for (const k of ['accent', 'publishColor']) form.elements[k].value = DEFAULT_COLORS[k]; };
       const saveClientId = () => {
@@ -2115,13 +2155,21 @@ function openSettings() {
       ui.taskGroup = f.taskGroup.value; ui.taskSort = f.taskSort.value; localStorage.setItem('na-group', ui.taskGroup); localStorage.setItem('na-sort', ui.taskSort);
       Object.assign(data.settings, { name: f.name.value.trim() || 'Nuha', avatar: getAvatar(), theme: f.theme.value, accent: f.accent.value, publishColor: f.publishColor.value, unfinished: f.unfinished.value, bgImage: getBg(), updatedAt: Date.now() });
       const seen = new Set();
-      form.querySelectorAll('.cat-row').forEach((row, idx) => {
+      form.querySelectorAll('#catRows .cat-row').forEach((row, idx) => {
         const id = row.dataset.cid; seen.add(id);
         const old = data.categories.find(c => c.id === id);
         const next = { ...(old || { id, createdAt: Date.now() + idx }), name: row.querySelector('.cat-name').value.trim(), color: row.querySelector('.cat-color').value, icon: row.querySelector('.cat-icon').value.trim(), plant: row.querySelector('.cat-plant').value, deleted: false };
         if (!old || old.name !== next.name || old.color !== next.color || (old.icon || '') !== next.icon || plantOf(old) !== next.plant || old.deleted) put('categories', next);
       });
       for (const c of live('categories')) if (!seen.has(c.id)) del('categories', c.id);
+      const seenL = new Set();
+      form.querySelectorAll('#lblRows .cat-row').forEach((row, idx) => {
+        const id = row.dataset.lid; seenL.add(id);
+        const old = data.labels.find(l => l.id === id);
+        const next = { ...(old || { id, createdAt: Date.now() + idx }), name: row.querySelector('.cat-name').value.trim(), color: row.querySelector('.cat-color').value, deleted: false };
+        if (!old || old.name !== next.name || old.color !== next.color || old.deleted) put('labels', next);
+      });
+      for (const l of live('labels')) if (!seenL.has(l.id)) del('labels', l.id);
       commit();
     },
   });
