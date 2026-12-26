@@ -594,18 +594,18 @@ const DRAW = {
   /* Blossom tree: a branching trunk under a dome of leaves and blossoms that flutter in clusters, with petals drifting down. */
   tree: (c, r) => {
     const pick = arr => arr[Math.floor(r() * arr.length)], f = n => n.toFixed(1), TAU = Math.PI * 2;
-    const greens = [shade(c, -.22), shade(c, .15), '#7fb47f', '#9cc995', '#b9dcab', '#5f9a68'];
+    const greens = [shade(c, -.25), shade(c, -.08), shade(c, .15), '#6faa6c', '#8cc083', '#4f8f5a'];
     const blooms = ['#f9c5d9', '#f4a3c0', '#fde6ef', '#ffffff', '#f7b5cf', '#eaa0c8', '#ffd9e6', '#e889b4'];
     const bark = '#6b4a35';
     const trunk = `<path d="M-3.6 0C-3 -11 -2.6 -21 -1.6 -31H1.6C2.6 -21 3 -11 3.6 0Z" fill="${bark}"/><path d="M-1.2 0C-1 -10 -.8 -20 -.4 -30" stroke="#8a6248" stroke-width="1" fill="none" opacity=".6"/>`
       + `<path d="M-1 -23C-6 -29 -12 -33 -18 -38M1 -26C6 -32 11 -36 16 -42M0 -30C0 -38 1 -44 2 -52M-8 -31C-9 -36 -8 -40 -6 -44" stroke="${bark}" stroke-width="2.1" fill="none" stroke-linecap="round"/>`;
     let depth = '';
-    for (let i = 0; i < 8; i++) { const an = r() * TAU, d = Math.sqrt(r()); depth += `<circle cx="${f(Math.cos(an) * 22 * d)}" cy="${f(-50 + Math.sin(an) * 15 * d)}" r="${f(7 + r() * 5)}" fill="${shade(c, -.45)}" opacity=".5"/>`; }
+    for (let i = 0; i < 8; i++) { const an = r() * TAU, d = Math.sqrt(r()); depth += `<circle cx="${f(Math.cos(an) * 22 * d)}" cy="${f(-50 + Math.sin(an) * 15 * d)}" r="${f(7 + r() * 5)}" fill="${shade(c, -.4)}" opacity=".7"/>`; }
     const n = 6, groups = Array.from({ length: n }, () => []);
     for (let i = 0; i < 115; i++) {
       const an = r() * TAU, d = Math.sqrt(r()), x = Math.cos(an) * 32 * d, y = -51 + Math.sin(an) * 24 * d - (1 - d) * 5;
-      const leaf = r() < .55
-        ? `<circle cx="${f(x)}" cy="${f(y)}" r="${f(2.4 + r() * 1.4)}" fill="${pick(blooms)}" opacity="${f(.85 + r() * .15)}"/>`
+      const leaf = r() < .2   // mostly leaves, a few blossoms
+        ? `<circle cx="${f(x)}" cy="${f(y)}" r="${f(1.9 + r() * 1.1)}" fill="${pick(blooms)}" opacity="${f(.85 + r() * .15)}"/>`
         : `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(3.6 + r() * 1.6)}" ry="${f(2 + r() * .8)}" transform="rotate(${Math.round(r() * 180)} ${f(x)} ${f(y)})" fill="${pick(greens)}"/>`;
       groups[Math.floor(an / TAU * n) % n].push(leaf);
     }
@@ -1060,9 +1060,9 @@ function renderGarden() {
   const items = gardenItems(), firstRun = !Garden.seen; Garden.seen ??= new Set();
   let sky = '', back = '', front = '', air = '';
   const counts = {};
-  /* Plants get their own spot: each row is spread so widths never overlap; ground plants fill the front hill
-     first, then the back hill, and only overlap once both are full. */
-  const WID = { tree: 66, rose: 30, tulip: 22, sprout: 24, star: 24, firefly: 22, butterfly: 30 };
+  /* Each kind is scattered over the whole width on its own, so no kind bunches up on one side: trees stand at mixed
+     depths on the two front hills, small flowers cover the ground below them, stars stay above the treetops. */
+  const WID = { star: 24, firefly: 22, butterfly: 30 };
   const ps = items.map(({ t }) => {
     const c = catOf(t), kind = plantOf(c), col = okHex(c?.color), r = rng(hashStr(t.id));
     counts[kind] = (counts[kind] || 0) + 1;
@@ -1074,23 +1074,36 @@ function renderGarden() {
     const gap = list.length ? (x1 - x0 - sum) / list.length : 0; let x = x0 + Math.max(gap, 0) / 2;
     list.forEach((p, i) => { const step = gap > 0 ? gap : gap; p.x = x + ws[i] / 2 + (gap > 0 ? (p.r() - .5) * gap * .6 : 0); x += ws[i] + step; });
   };
-  const fits = (list, span) => list.reduce((x, p) => x + WID[p.kind] * p.s, 0) <= span;
-  const ground = ps.filter(p => !['star', 'firefly', 'butterfly'].includes(p.kind)), skyP = ps.filter(p => p.kind === 'star'), airP = ps.filter(p => p.kind === 'firefly' || p.kind === 'butterfly');
-  const gx0 = W * .02, gx1 = W * .98, frontRow = [], backRowL = [];
-  for (const p of ground) {
-    p.s = p.k * (p.kind === 'tree' ? .95 : 1);
-    if (fits([...frontRow, p], gx1 - gx0)) { frontRow.push(p); continue; }
-    p.s = p.k * .7 * (p.kind === 'tree' ? .95 : 1); backRowL.push(p);
+  const month = new Date().toLocaleDateString('en-US', { month: 'long' }), legend = $('#gardenLegend');
+  legend.innerHTML = items.length
+    ? `<span class="leg">${month} garden · ${items.length} in bloom</span>` + Object.entries(counts).map(([k, n]) => `<span class="leg" title="${PLANTS[k].label}">${PLANTS[k].emoji} ${n}</span>`).join('')
+    : `<span class="leg">🌱 Finish a task to plant your first flower</span>`;
+  const legX = legend.offsetWidth ? legend.offsetLeft - 14 : Infinity, legY = legend.offsetTop - 3;   // flowers keep clear of the legend
+  const trees = ps.filter(p => p.kind === 'tree'), skyP = ps.filter(p => p.kind === 'star'), airP = ps.filter(p => p.kind === 'firefly' || p.kind === 'butterfly');
+  const flowers = ps.filter(p => !trees.includes(p) && !skyP.includes(p) && !airP.includes(p));
+  const scatter = (list, off, pad) => list.forEach((p, i) => {
+    p.x = pad + (W - pad * 2) * (i + .5 + (p.r() - .5) * .8) / list.length;
+    p.d = (off + i * .618034 + p.r() * .16) % 1;   // depth: 0 = far hill, 1 = nearest ground; neighbours differ
+  });
+  scatter(trees, .7, H * .16); scatter(flowers, .35, 16);
+  const crowd = Math.min(1, Math.max(.6, Math.sqrt(2.6 * W / (trees.length * H * .4 || 1))));
+  for (const p of trees) {
+    p.s = H * (.0049 + .0017 * p.d) * (.88 + p.r() * .2) * crowd;
+    const a = hillY(p.x, H, HERO_LAYERS[1]) + 4, b = hillY(p.x, H, HERO_LAYERS[2]) + H * .04; p.y = a + (b - a) * p.d;
   }
-  spread(frontRow, gx0, gx1); spread(backRowL, gx0, gx1);
-  skyP.forEach(p => p.s = p.k); spread(skyP, W * .34, W * .9);   // clear of the quote (left) and the sync pill (right)
+  for (const p of flowers) {
+    p.s = H * (.0027 + .0009 * p.d) * (.85 + p.r() * .3);
+    const a = hillY(p.x, H, HERO_LAYERS[1]) + H * .04, b = p.x > legX ? Math.max(a, legY) : H - 5; p.y = a + (b - a) * p.d;
+  }
+  skyP.forEach(p => p.s = p.k * .8); spread(skyP, Math.min(240, W * .34), Math.max(W - 180, W * .6));   // clear of the quote (left) and the sync pill (right)
   airP.forEach(p => p.s = p.k); spread(airP, W * .04, W * .96);
   const place = (p, y, inner) => `<g transform="translate(${p.x.toFixed(1)} ${y.toFixed(1)}) scale(${p.s.toFixed(2)})"><g class="pl${p.isNew ? ' grow' : ''}">${inner}</g></g>`;
-  for (const p of skyP) sky += place(p, H * (.12 + p.r() * .36), DRAW.star(p.col, p.r));
+  for (const p of skyP) sky += place(p, H * (.07 + p.r() * .13), DRAW.star(p.col, p.r));
   for (const p of airP) air += place(p, hillY(p.x, H, HERO_LAYERS[2]) - H * (.1 + p.r() * .24), DRAW[p.kind](p.col, p.r));
-  const ground1 = (p, L) => place(p, hillY(p.x, H, L) + 3, p.kind === 'tree' ? DRAW.tree(p.col, p.r) : `<g class="sway" style="animation-delay:-${(p.r() * 5).toFixed(1)}s">${DRAW[p.kind](p.col, p.r)}</g>`);
-  for (const p of backRowL) back += ground1(p, HERO_LAYERS[1]);
-  for (const p of frontRow) front += ground1(p, HERO_LAYERS[2]);
+  for (const p of [...trees, ...flowers].sort((p, q) => p.y - q.y)) {
+    const g = place(p, p.y, p.kind === 'tree' ? DRAW.tree(p.col, p.r) : `<g class="sway" style="animation-delay:-${(p.r() * 5).toFixed(1)}s">${DRAW[p.kind](p.col, p.r)}</g>`);
+    if (p.y < hillY(p.x, H, HERO_LAYERS[2])) back += g; else front += g;
+  }
   const cur = new Set(items.map(x => x.t.id));
   for (const id of Garden.seen) if (!cur.has(id)) Garden.seen.delete(id);   // un-ticked → grows again when re-ticked
   let grass = ''; const gr = rng(3);
@@ -1099,10 +1112,6 @@ function renderGarden() {
   svg.innerHTML = skyLayer(W, H, P, 'h', false) + sky
     + `<path d="${hillPath(W, H, HERO_LAYERS[0])}" fill="${P.hills[0]}"/><path d="${hillPath(W, H, HERO_LAYERS[1])}" fill="${P.hills[1]}"/>` + back
     + `<path d="${hillPath(W, H, HERO_LAYERS[2])}" fill="${P.hills[2]}"/><path d="${grass}" stroke="${P.grass}" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".85"/>` + front + air;
-  const month = new Date().toLocaleDateString('en-US', { month: 'long' });
-  $('#gardenLegend').innerHTML = items.length
-    ? `<span class="leg">${month} garden · ${items.length} in bloom</span>` + Object.entries(counts).map(([k, n]) => `<span class="leg" title="${PLANTS[k].label}">${PLANTS[k].emoji} ${n}</span>`).join('')
-    : `<span class="leg">🌱 Finish a task to plant your first flower</span>`;
 }
 function plantToast(t) { const p = PLANTS[plantOf(catOf(t))]; toast(`${p.emoji} ${p.msg}`); }
 
