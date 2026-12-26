@@ -755,8 +755,11 @@ function loadLocal() { try { const s = localStorage.getItem('na-data'); if (s) r
 function persistLocal() { try { localStorage.setItem('na-data', JSON.stringify(data)); } catch (e) { toast('Storage is full on this device'); } }
 
 let data = loadLocal();
+/* The Done group starts closed on every load and after adding a task; only a tap on its own header opens it. */
+const isDoneKey = k => k.endsWith(':done');
+function startClosed() { return new Set(['category', 'date', 'status', 'none'].map(g => g + ':done')); }
 const ui = { view: 'calendar', calMode: localStorage.getItem('na-calmode') || 'week', calAnchor: new Date(), taskFilter: 'all', notesStick: true,
-  taskGroup: localStorage.getItem('na-group') || 'category', taskSort: localStorage.getItem('na-sort') || 'new', taskStatus: 'all', taskQuery: '', grpClosed: new Set(), fresh: null,
+  taskGroup: localStorage.getItem('na-group') || 'category', taskSort: localStorage.getItem('na-sort') || 'new', taskStatus: 'all', taskQuery: '', grpClosed: startClosed(), fresh: null,
   pane: localStorage.getItem('na-pane') || 'notes' };
 
 const live = c => (data[c] || []).filter(x => !x.deleted);
@@ -1223,13 +1226,13 @@ function renderTasks() {
   const groups = taskGroups(tasks.filter(t => !isToday(t)), cats, today).filter(g => g.items.length);
   ui.grpKeys = [...(todayItems.length ? ['pin:today'] : []), ...groups.filter(g => g.name).map(g => ui.taskGroup + ':' + g.k)];
   const anyOpen = ui.grpKeys.some(k => !ui.grpClosed.has(k)), gb = $('#grpAllBtn');
-  gb.hidden = !ui.grpKeys.length; gb.innerHTML = ic(anyOpen ? 'fold' : 'unfold'); gb.title = anyOpen ? 'Close all groups' : 'Open all groups';
+  gb.hidden = !ui.grpKeys.some(k => !isDoneKey(k)); gb.innerHTML = ic(anyOpen ? 'fold' : 'unfold'); gb.title = anyOpen ? 'Close all groups' : 'Open all groups';
   const todayClosed = ui.grpClosed.has('pin:today');
   const todayBox = todayItems.length ? `<div class="today-box"><div class="grp today-hd ${todayClosed ? 'closed' : ''}" data-act="grp" data-k="pin:today"><span>☀ Today</span><span class="gcount">${todayItems.length}</span>${ic('right')}</div>` +
     (todayClosed ? '' : todayItems.map(t => taskRow(t, today, true)).join('')) + '</div>' : '';
   $('#taskList').innerHTML = (groups.length || todayBox) ? todayBox + groups.map(g => {
     if (!g.name) return g.items.map(t => taskRow(t, today)).join('');
-    const closed = ui.grpClosed.has(ui.taskGroup + ':' + g.k);
+    const closed = ui.grpClosed.has(ui.taskGroup + ':' + g.k) && !(g.k === 'done' && (q || ui.taskStatus === 'done'));   // a search or the Done filter shows its matches
     return `<div class="grp ${closed ? 'closed' : ''}" data-act="grp" data-k="${ui.taskGroup}:${g.k}" ${g.color ? `style="--c:${esc(g.color)}"` : ''}>${g.color ? '<span class="dot"></span>' : ''}<span>${esc(g.name)}</span><span class="gcount">${g.items.length}</span>${ic('right')}</div>` +
       (closed ? '' : g.items.map(t => taskRow(t, today, g.k === 'done' || ui.taskGroup !== 'category')).join(''));
   }).join('') : `<div class="empty">${q ? 'No tasks match your search.' : all.length ? 'No tasks match these filters.' : 'No tasks yet.<br>Type below to add one.'}</div>`;
@@ -1714,7 +1717,7 @@ function handleAct(act, el) {
     case 'grp': { const k = el.dataset.k; ui.grpClosed.has(k) ? ui.grpClosed.delete(k) : ui.grpClosed.add(k); renderTasks(); hydrateMedia(); break; }
     case 'grp-all': {
       const keys = ui.grpKeys || [], anyOpen = keys.some(k => !ui.grpClosed.has(k));
-      keys.forEach(k => anyOpen ? ui.grpClosed.add(k) : ui.grpClosed.delete(k));
+      keys.forEach(k => anyOpen || isDoneKey(k) ? ui.grpClosed.add(k) : ui.grpClosed.delete(k));
       renderTasks(); hydrateMedia(); break;
     }
     case 'link-add': openLinkDialog({}); break;
@@ -2215,7 +2218,7 @@ function bindTaskSidebar() {
   form.addEventListener('submit', e => {
     e.preventDefault(); const title = inp.value.trim(); if (!title) return;
     const id = uid();
-    ui.fresh = id; ui.grpClosed.clear();
+    ui.fresh = id; ui.grpClosed = startClosed();
     if (ui.taskStatus === 'done') ui.taskStatus = 'all';
     ui.taskQuery = ''; $('#taskSearch').value = '';
     upsert('tasks', { id, title, description: '', categoryId: ui.taskFilter !== 'all' ? ui.taskFilter : '', priority: '', dueDate: '', date: '', time: '09:00', duration: 60, reminders: [], image: null, done: false, createdAt: Date.now() });
